@@ -31,7 +31,7 @@ flowchart LR
 | Lifestyle | 30% | Jaccard similarity over body type, diet, drinking, drugs, smoking, sign and religion seriousness |
 | Demographics | 20% | `exp(-0.1 * |age difference|)` |
 
-For straight users, candidates are first filtered to the opposite sex and compatible orientation; other users see all records. Each record also carries a coarse
+Candidates are first filtered for mutual compatibility: the user must be interested in the candidate's sex and the candidate in the user's (straight, gay and bisexual are handled). Each record also carries a coarse
 "persona" label used by the feedback loop: a like adds 0.15 to every candidate with a liked
 persona, a dislike subtracts 0.20.
 
@@ -49,6 +49,9 @@ cd PersonaMatch
 python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 streamlit run app.py
+
+# tests for the matching logic
+pip install pytest && pytest
 ```
 
 The first run downloads the `all-MiniLM-L6-v2` model from Hugging Face.
@@ -57,7 +60,9 @@ The first run downloads the `all-MiniLM-L6-v2` model from Hugging Face.
 
 | Path | Contents |
 | --- | --- |
-| `app.py` | Streamlit app: scoring, re-ranking, UI |
+| `app.py` | Streamlit UI |
+| `matching.py` | Candidate filtering, scoring and feedback re-ranking (pure functions) |
+| `tests/` | Unit tests for the matching logic |
 | `data/okcupid_cleaned.csv` | 56,780 cleaned profile records (demographic and lifestyle columns, persona label; no essay text) |
 | `data/okcupid_essay_embeddings_v2.npy` | Precomputed essay embeddings (Git LFS) |
 | `images/` | 855 decorative placeholder avatars (see below) |

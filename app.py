@@ -1,10 +1,11 @@
-import streamlit as st
-import pandas as pd
-import numpy as np
-import joblib
-from sentence_transformers import SentenceTransformer
-from sklearn.metrics.pairwise import cosine_similarity, pairwise_distances
 import os
+
+import numpy as np
+import pandas as pd
+import streamlit as st
+from sentence_transformers import SentenceTransformer
+
+from matching import encode_candidates, recommend_for_new_user, rerank_recommendations
 
 # --- 1. SETUP & LOADING ---
 st.set_page_config(layout="centered", page_title="PersonaMatch")
@@ -16,11 +17,7 @@ def load_assets():
     df = pd.read_csv('data/okcupid_cleaned.csv')
     essay_embeddings = np.load('data/okcupid_essay_embeddings_v2.npy')
     model = SentenceTransformer('all-MiniLM-L6-v2')
-    lifestyle_cols = ['body_type', 'diet_type', 'drink_frequency',
-                      'drugs', 'smokes', 'sign_seriousness', 'religious_seriousness']
-    df_lifestyle_encoded = pd.get_dummies(
-        df[lifestyle_cols], drop_first=True, dtype=int)
-    lifestyle_column_order = df_lifestyle_encoded.columns
+    lifestyle_matrix, lifestyle_column_order = encode_candidates(df)
 
     persona_name_map = {
         'The Sincere Seeker': 'The Genuine Heart', 'The Free Spirit': 'The Wanderer',
@@ -38,7 +35,7 @@ def load_assets():
     female_images = [os.path.join(female_image_dir, f) for f in os.listdir(
         female_image_dir) if f.endswith(('jpg', 'png', 'jpeg'))]
 
-    return df, essay_embeddings, model, df_lifestyle_encoded.values, lifestyle_column_order, male_images, female_images
+    return df, essay_embeddings, model, lifestyle_matrix, lifestyle_column_order, male_images, female_images
 
 
 df, essay_embeddings, model, df_lifestyle_encoded, lifestyle_column_order, MALE_IMAGES, FEMALE_IMAGES = load_assets()
@@ -50,55 +47,7 @@ if 'app_state' not in st.session_state:
         "likes": [], "dislikes": []
     }
 
-# --- 2. CORE FUNCTIONS (No changes here) ---
-
-
-def get_eligible_candidates(new_user_sex, new_user_orientation, df):
-    if new_user_orientation == 'straight':
-        if new_user_sex == 'm':
-            return df[(df['sex'] == 'f') & (df['orientation'].isin(['straight', 'bisexual']))]
-        else:
-            return df[(df['sex'] == 'm') & (df['orientation'].isin(['straight', 'bisexual']))]
-    return df
-
-
-def recommend_for_new_user(new_user_data, model, df, essay_embeddings, df_lifestyle_encoded, lifestyle_columns, num_recs=200):
-    candidates_df = get_eligible_candidates(
-        new_user_data['sex'], new_user_data['orientation'], df).copy()
-    candidate_indices = candidates_df.index
-    target_embedding = model.encode([new_user_data['essays']]).reshape(1, -1)
-    new_user_lifestyle_df = pd.DataFrame([new_user_data])
-    new_user_lifestyle_encoded = pd.get_dummies(
-        new_user_lifestyle_df, drop_first=True, dtype=int)
-    target_lifestyle = new_user_lifestyle_encoded.reindex(
-        columns=lifestyle_columns, fill_value=0).values
-    pers_scores = cosine_similarity(
-        target_embedding, essay_embeddings[candidate_indices]).flatten()
-    life_scores = 1 - pairwise_distances(
-        target_lifestyle, df_lifestyle_encoded[candidate_indices], metric='jaccard').flatten()
-    demo_scores = np.exp(-0.1 *
-                         np.abs(new_user_data['age'] - candidates_df['age'].values))
-    weights = {'personality': 0.50, 'lifestyle': 0.30, 'demographics': 0.20}
-    final_scores = (weights['personality'] * pers_scores + weights['lifestyle']
-                    * life_scores + weights['demographics'] * demo_scores)
-    candidates_df['score'] = final_scores
-    return candidates_df.sort_values(by='score', ascending=False).head(num_recs)
-
-
-def rerank_recommendations(recs_df, likes, dislikes, df):
-    if not likes and not dislikes:
-        return recs_df
-    rerank_scores = np.zeros(len(recs_df))
-    if likes:
-        liked_personas = df.loc[likes, 'persona_name'].unique()
-        rerank_scores += np.where(
-            recs_df['persona_name'].isin(liked_personas), 0.15, 0)
-    if dislikes:
-        disliked_personas = df.loc[dislikes, 'persona_name'].unique()
-        rerank_scores -= np.where(
-            recs_df['persona_name'].isin(disliked_personas), 0.20, 0)
-    recs_df['score'] += rerank_scores
-    return recs_df.sort_values(by='score', ascending=False)
+# --- 2. CORE FUNCTIONS: see matching.py ---
 
 # --- 3. UI HELPER DICTIONARIES AND FUNCTIONS ---
 
