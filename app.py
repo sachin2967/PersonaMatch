@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 from sentence_transformers import SentenceTransformer
 
-from matching import encode_candidates, recommend_for_new_user, rerank_recommendations
+from matching import category_options, encode_candidates, recommend_for_new_user, rerank_recommendations
 
 # --- 1. SETUP & LOADING ---
 st.set_page_config(layout="centered", page_title="PersonaMatch")
@@ -55,20 +55,13 @@ if 'app_state' not in st.session_state:
 SEX_OPTIONS = {'m': 'Male', 'f': 'Female'}
 ORIENTATION_OPTIONS = {'straight': 'Straight',
                        'gay': 'Gay', 'bisexual': 'Bisexual'}
-SMOKES_OPTIONS = {'no': 'No', 'sometimes': 'Sometimes',
-                  'when drinking': 'When Drinking', 'yes': 'Yes', 'trying to quit': 'Trying to Quit'}
-DRUGS_OPTIONS = {'never': 'Never', 'sometimes': 'Sometimes', 'often': 'Often'}
-DIET_OPTIONS = {'mostly anything': 'Mostly Anything', 'anything': 'Anything', 'strictly anything': 'Strictly Anything', 'mostly vegetarian': 'Mostly Vegetarian', 'mostly vegan': 'Mostly Vegan',
-                'strictly vegetarian': 'Strictly Vegetarian', 'strictly vegan': 'Strictly Vegan', 'vegetarian': 'Vegetarian', 'vegan': 'Vegan', 'mostly kosher': 'Mostly Kosher', 'kosher': 'Kosher', 'mostly halal': 'Mostly Halal', 'halal': 'Halal'}
-DRINKING_OPTIONS = {val: val.replace(
-    '_', ' ').capitalize() for val in df['drink_frequency'].unique()}
-if 'unknown' in DRINKING_OPTIONS:
-    DRINKING_OPTIONS['unknown'] = 'Prefer not to say'
-RELIGIOUS_OPTIONS = {'very_serious': 'Very Serious', 'serious': 'Serious', 'somewhat_serious': 'Somewhat Serious',
-                     'not_too_serious': 'Not Too Serious', 'laughing': 'Secular / Non-Religious', 'unknown': 'Prefer Not to Say'}
-for val in df['religious_seriousness'].unique():
-    if val not in RELIGIOUS_OPTIONS:
-        RELIGIOUS_OPTIONS[val] = val.replace('_', ' ').capitalize()
+# Lifestyle choices come from the categories present in the data, so every
+# selection maps onto a feature the candidates were encoded with.
+SMOKES_OPTIONS = category_options(df, 'smokes')
+DRUGS_OPTIONS = category_options(df, 'drugs')
+DIET_OPTIONS = category_options(df, 'diet_type')
+DRINKING_OPTIONS = category_options(df, 'drink_frequency')
+RELIGIOUS_OPTIONS = category_options(df, 'religious_seriousness')
 
 # --- REWRITTEN: MODERN FORM LAYOUT ---
 
@@ -146,7 +139,7 @@ def swiping_interface():
                 f"**Dislikes:** {len(st.session_state.app_state['dislikes'])}")
         st.divider()
         st.markdown(
-            "[View on GitHub](https://github.com/your-username/your-repository-name)")
+            "[View on GitHub](https://github.com/sachin2967/PersonaMatch)")
 
     if st.session_state.app_state['recommendations'] is None:
         with st.spinner("Analyzing your profile and finding top matches..."):
@@ -192,8 +185,11 @@ def swiping_interface():
                     top_profile['diet_type']).capitalize())
                 st.markdown(
                     f"🍸 {drinks_text} | 🚬 {smokes_text} | 🥗 {diet_text}")
-                st.progress(
-                    top_profile['score'], text=f"Match Score: {top_profile['score']:.2%}")
+                # Feedback boosts can push the score above 1 (or below 0);
+                # st.progress only accepts [0, 1].
+                score = float(top_profile['score'])
+                st.progress(min(max(score, 0.0), 1.0),
+                            text=f"Match score: {score:.2f}")
 
         btn_col1, btn_col2 = st.columns(2)
         if btn_col1.button("👎 Dislike", key=f"dislike_{profile_index}", use_container_width=True, type="secondary"):
