@@ -19,6 +19,27 @@ WEIGHTS = {"personality": 0.50, "lifestyle": 0.30, "demographics": 0.20}
 LIKE_BOOST = 0.15
 DISLIKE_PENALTY = 0.20
 
+# Display labels for the categories that occur in the data; anything unlisted
+# falls back to a title-cased version of the raw value.
+DISPLAY_LABELS = {
+    "unknown": "Prefer not to say",
+    "uses_drugs": "Yes",
+    "smoker": "Yes",
+    "laughing": "Not religious / laughing about it",
+    "a little extra": "A little extra",
+}
+
+
+def category_options(df: pd.DataFrame, col: str) -> dict[str, str]:
+    """Map every value of ``col`` that occurs in the data to a display label.
+
+    Form choices must be exactly the categories the candidates were encoded with;
+    a value the data never contains has no one-hot column and is silently ignored
+    by the lifestyle score.
+    """
+    values = df[col].dropna().astype(str).value_counts().index
+    return {v: DISPLAY_LABELS.get(v, v.replace("_", " ").capitalize()) for v in values}
+
 
 def encode_candidates(df: pd.DataFrame) -> tuple[np.ndarray, pd.Index]:
     """One-hot encode candidate lifestyle fields; the first category of each field is the baseline."""
