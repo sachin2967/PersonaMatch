@@ -1,5 +1,7 @@
 # PersonaMatch
 
+[![CI](https://github.com/sachin2967/PersonaMatch/actions/workflows/ci.yml/badge.svg)](https://github.com/sachin2967/PersonaMatch/actions/workflows/ci.yml)
+
 A personality-aware recommendation demo. A user writes a short profile; the app ranks
 ~56,000 dating-profile records by a hybrid score that combines semantic similarity of
 their free-text essays with lifestyle and age similarity, then re-ranks live from
@@ -35,6 +37,10 @@ Candidates are first filtered for mutual compatibility: the user must be interes
 "persona" label used by the feedback loop: a like adds 0.15 to every candidate with a liked
 persona, a dislike subtracts 0.20.
 
+The lifestyle selectors in the form are built from the categories that occur in the data, so
+every choice maps onto a feature the candidates were encoded with. Body type and star-sign
+seriousness are not asked; the user is assigned the most common value for both.
+
 The weights are hand-chosen, not tuned, and there is no offline evaluation of match quality.
 
 ## Run it
@@ -50,11 +56,17 @@ python -m venv .venv && source .venv/bin/activate   # Windows: .\.venv\Scripts\A
 pip install -r requirements.txt
 streamlit run app.py
 
-# tests for the matching logic
-pip install pytest && pytest
+# tests only (no torch / Streamlit needed)
+pip install -r requirements-test.txt
+pytest
 ```
 
 The first run downloads the `all-MiniLM-L6-v2` model from Hugging Face.
+
+The test suite (11 tests) covers the user/candidate encoding, the mutual orientation filter,
+the score arithmetic, feedback re-ranking, and checks on the committed CSV (schema, no
+free-text columns, every form choice encodable). The embedding-shape check skips itself if the
+LFS file has not been pulled. CI runs the suite on every push and pull request.
 
 ## Repository layout
 
@@ -62,17 +74,25 @@ The first run downloads the `all-MiniLM-L6-v2` model from Hugging Face.
 | --- | --- |
 | `app.py` | Streamlit UI |
 | `matching.py` | Candidate filtering, scoring and feedback re-ranking (pure functions) |
-| `tests/` | Unit tests for the matching logic |
+| `tests/` | Unit tests for the matching logic and data checks |
+| `requirements.txt` | Pinned runtime dependencies (used by the hosted demo) |
+| `requirements-test.txt` | Minimal pinned dependencies for the tests and CI |
 | `data/okcupid_cleaned.csv` | 56,780 cleaned profile records (demographic and lifestyle columns, persona label; no essay text) |
 | `data/okcupid_essay_embeddings_v2.npy` | Precomputed essay embeddings (Git LFS) |
 | `images/` | 855 decorative placeholder avatars (see below) |
 
 ## Data and ethics
 
-- **Profiles:** derived from the public OkCupid profile dataset released for research in
-  2015, which was scraped without the users' consent and has been the subject of an ethics
-  debate. This repo ships only cleaned categorical fields and embeddings, not the raw
-  essays, names or usernames. Treat it accordingly and do not try to re-identify anyone.
+- **Profiles:** derived from the OkCupid dataset published with Kim and Escobedo-Land,
+  "OkCupid Data for Introductory Statistics and Data Science Courses", *Journal of Statistics
+  Education* (2015) ([data repo](https://github.com/rudeboybert/JSE_OkCupid)): 59,946 public
+  profiles of San Francisco-area users from June 2012, released with OkCupid's permission.
+  The authors revised the data in 2021 to reduce re-identification risk (age noise, location
+  fields removed, essays decoupled from profiles). This repo ships only cleaned categorical fields plus one essay embedding per row, not essay text,
+  usernames or locations. Do not try to re-identify anyone.
+- **Preprocessing is not reproducible from this repo.** The persona labels and the essay
+  embeddings were produced offline from the full dataset, and the cleaned CSV was cut down from
+  a 114 MB intermediate file; neither that pipeline nor the intermediate file is committed.
 - **Avatars:** the images in `images/` are generic 400x400 face images in Roboflow's export
   format. They are assigned to results by row index purely for visual effect and do **not**
   depict the people in the dataset. The upstream image dataset and its license are not
