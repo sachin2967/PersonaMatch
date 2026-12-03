@@ -1,5 +1,3 @@
-import os
-
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -13,7 +11,7 @@ st.set_page_config(layout="centered", page_title="PersonaMatch")
 
 @st.cache_resource
 def load_assets():
-    """Loads all data files, the AI model, and local image paths."""
+    """Loads all data files, and the embedding model."""
     df = pd.read_csv('data/okcupid_cleaned.csv')
     essay_embeddings = np.load('data/okcupid_essay_embeddings_v2.npy')
     model = SentenceTransformer('all-MiniLM-L6-v2')
@@ -28,17 +26,11 @@ def load_assets():
     df['persona_name'] = df['persona_name'].map(
         persona_name_map).fillna('The Individualist')
 
-    male_image_dir = os.path.join('images', 'male')
-    female_image_dir = os.path.join('images', 'female')
-    male_images = [os.path.join(male_image_dir, f) for f in os.listdir(
-        male_image_dir) if f.endswith(('jpg', 'png', 'jpeg'))]
-    female_images = [os.path.join(female_image_dir, f) for f in os.listdir(
-        female_image_dir) if f.endswith(('jpg', 'png', 'jpeg'))]
-
-    return df, essay_embeddings, model, lifestyle_matrix, lifestyle_column_order, male_images, female_images
+    return df, essay_embeddings, model, lifestyle_matrix, lifestyle_column_order
 
 
-df, essay_embeddings, model, df_lifestyle_encoded, lifestyle_column_order, MALE_IMAGES, FEMALE_IMAGES = load_assets()
+df, essay_embeddings, model, df_lifestyle_encoded, lifestyle_column_order = load_assets()
+
 
 # --- Initialize Session State ---
 if 'app_state' not in st.session_state:
@@ -146,7 +138,7 @@ def swiping_interface():
                 f"**Dislikes:** {len(st.session_state.app_state['dislikes'])}")
         st.divider()
         st.markdown(
-            "[View on GitHub](https://github.com/your-username/your-repository-name)")
+            "[View on GitHub](https://github.com/sachin2967/PersonaMatch)")
 
     if st.session_state.app_state['recommendations'] is None:
         with st.spinner("Analyzing your profile and finding top matches..."):
@@ -165,35 +157,23 @@ def swiping_interface():
         profile_index = top_profile.name
 
         with st.container(border=True):
-            col_img, col_details = st.columns([2, 3])
-            with col_img:
-                image_path = None
-                if top_profile['sex'] == 'm' and MALE_IMAGES:
-                    image_path = MALE_IMAGES[profile_index % len(MALE_IMAGES)]
-                elif top_profile['sex'] == 'f' and FEMALE_IMAGES:
-                    image_path = FEMALE_IMAGES[profile_index % len(
-                        FEMALE_IMAGES)]
-                if image_path:
-                    st.image(image_path, use_container_width=True)
-
-            with col_details:
-                st.markdown(
-                    f"**{top_profile['persona_name']}** (`{top_profile['job_grouped']}`)")
-                c1, c2 = st.columns(2)
-                c1.metric("Age", top_profile['age'])
-                c2.metric("Gender", SEX_OPTIONS[top_profile['sex']])
-                st.divider()
-                st.markdown("##### Lifestyle")
-                drinks_text = DRINKING_OPTIONS.get(top_profile['drink_frequency'], str(
-                    top_profile['drink_frequency']).capitalize())
-                smokes_text = SMOKES_OPTIONS.get(
-                    top_profile['smokes'], str(top_profile['smokes']).capitalize())
-                diet_text = DIET_OPTIONS.get(top_profile['diet_type'], str(
-                    top_profile['diet_type']).capitalize())
-                st.markdown(
-                    f"🍸 {drinks_text} | 🚬 {smokes_text} | 🥗 {diet_text}")
-                st.progress(
-                    top_profile['score'], text=f"Match Score: {top_profile['score']:.2%}")
+            st.markdown(
+                f"**{top_profile['persona_name']}** (`{top_profile['job_grouped']}`)")
+            c1, c2 = st.columns(2)
+            c1.metric("Age", top_profile['age'])
+            c2.metric("Gender", SEX_OPTIONS[top_profile['sex']])
+            st.divider()
+            st.markdown("##### Lifestyle")
+            drinks_text = DRINKING_OPTIONS.get(top_profile['drink_frequency'], str(
+                top_profile['drink_frequency']).capitalize())
+            smokes_text = SMOKES_OPTIONS.get(
+                top_profile['smokes'], str(top_profile['smokes']).capitalize())
+            diet_text = DIET_OPTIONS.get(top_profile['diet_type'], str(
+                top_profile['diet_type']).capitalize())
+            st.markdown(
+                f"🍸 {drinks_text} | 🚬 {smokes_text} | 🥗 {diet_text}")
+            st.progress(
+                top_profile['score'], text=f"Match Score: {top_profile['score']:.2%}")
 
         btn_col1, btn_col2 = st.columns(2)
         if btn_col1.button("👎 Dislike", key=f"dislike_{profile_index}", use_container_width=True, type="secondary"):

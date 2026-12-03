@@ -5,7 +5,6 @@ A personality-aware recommendation demo. A user writes a short profile; the app 
 their free-text essays with lifestyle and age similarity, then re-ranks live from
 like/dislike feedback. Built with Streamlit and Sentence-Transformers.
 
-**Hosted demo:** https://personamatch.streamlit.app/
 
 > **Demo only.** The records come from a public research dataset of real OkCupid profiles
 > (see [Data and ethics](#data-and-ethics)). Do not use this to profile real people.
@@ -65,7 +64,6 @@ The first run downloads the `all-MiniLM-L6-v2` model from Hugging Face.
 | `tests/` | Unit tests for the matching logic |
 | `data/okcupid_cleaned.csv` | 56,780 cleaned profile records (demographic and lifestyle columns, persona label; no essay text) |
 | `data/okcupid_essay_embeddings_v2.npy` | Precomputed essay embeddings (Git LFS) |
-| `images/` | 855 decorative placeholder avatars (see below) |
 
 ## Data and ethics
 
@@ -73,7 +71,6 @@ The first run downloads the `all-MiniLM-L6-v2` model from Hugging Face.
   2015, which was scraped without the users' consent and has been the subject of an ethics
   debate. This repo ships only cleaned categorical fields and embeddings, not the raw
   essays, names or usernames. Treat it accordingly and do not try to re-identify anyone.
-- **Avatars:** the images in `images/` are generic 400x400 face images in Roboflow's export
   format. They are assigned to results by row index purely for visual effect and do **not**
   depict the people in the dataset. The upstream image dataset and its license are not
   recorded here; see `images/ATTRIBUTION.md` before reusing them.
